@@ -43,7 +43,7 @@ h1,h2,h3,.num{font-family:"Space Grotesk",sans-serif}
       <div class="stamp">Following 5 teams and 8 players</div>
       <h1>Your Hub</h1>
     </div>
-    <div class="stamp">Updated <b>Fri, Dec 4 · 11:50 AM ET</b></div>
+    <div class="stamp" id="upd">Updated <b>Fri, Dec 4 · 11:50 AM ET</b></div>
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button class="tab" role="tab" data-v="feed" aria-selected="true">Feed</button>
@@ -52,7 +52,7 @@ h1,h2,h3,.num{font-family:"Space Grotesk",sans-serif}
     <button class="tab" role="tab" data-v="video" aria-selected="false">Highlights</button>
     <button class="tab" role="tab" data-v="following" aria-selected="false">Following</button>
   </nav>
-  <p class="note"><b>This is a snapshot from Dec 4.</b> Scores and stats come from ESPN and the official team, school and league sites. News comes from ESPN, team sites and local beat writers. To update it, tell Claude "refresh my hub."</p>
+  <p class="note" id="livenote"><b>Loading live scores…</b> Until they arrive you are seeing the saved snapshot from Dec 4.</p>
 </header>
 
 <style>
@@ -125,6 +125,9 @@ main{padding:18px 0 60px}
 .btn:disabled{opacity:.5;cursor:default}
 .vmsg{font-size:13px;color:var(--mut);margin:10px 0 0}
 .vmsg.err{color:var(--live)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--live);margin-right:6px;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.sc{font-family:"Space Grotesk";font-size:clamp(30px,6vw,48px);font-weight:700;line-height:1}
 </style>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="pname"><div class="panel" id="panel"></div></div>
 
@@ -267,9 +270,11 @@ const on=ids=>ids.some(i=>follow.has(i));
 const pById=id=>P.find(p=>p.id===id);
 const badge=id=>{const t=T[id];return t?`<span class="badge" style="background:${t.c}">${esc(t.ab)}</span>`:""};
 const ext=(u,label)=>u.startsWith("https://")?`<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`:esc(label);
-const statGrid=(k,vals)=>{const keys=K[k];return `<div class="statrow" style="grid-template-columns:repeat(${keys.length===6?3:4},minmax(0,1fr))">${keys.map((key,i)=>`<div class="st"><span class="num">${esc(vals[i])}</span><small>${esc(key)}</small></div>`).join("")}</div>`};
+const statGrid=(k,vals)=>{const keys=Array.isArray(k)?k:K[k];return `<div class="statrow" style="grid-template-columns:repeat(${keys.length%4&&keys.length%3===0?3:4},minmax(0,1fr))">${keys.map((key,i)=>`<div class="st"><span class="num">${esc(vals[i]??"—")}</span><small>${esc(key)}</small></div>`).join("")}</div>`};
+const pGrid=(p,w)=>w==="last"?statGrid(p.lastK||p.k,p.last):statGrid(p.seasonK||p.k,p.season);
 
 function hero(){
+ if(HERO!==null){const g=HERO.find(x=>on(x.ids));return g?heroLive(g):""}
  if(!on(["six","maxey","lebron"]))return "";
  return `<section class="card hero" aria-label="Tonight">
   <div class="kick"><span style="color:var(--acc)">TONIGHT</span> NBA Cup quarterfinal · State Farm Arena</div>
@@ -281,7 +286,7 @@ function hero(){
 function feedCard(it){
  if(it.t==="stat"){const p=pById(it.p);
   return `<article class="card"><div class="kick"><span class="badge" style="background:${p.c}">${esc(p.pos)}</span>STAT LINE · ${esc(it.d)}</div>
-   <button class="prow" data-p="${p.id}" style="padding:8px 0 0"><span><span class="ttl" style="display:block">${esc(p.n)}</span><span class="meta">${esc(p.lastLbl)}</span></span></button>${statGrid(p.k,p.last)}</article>`}
+   <button class="prow" data-p="${p.id}" style="padding:8px 0 0"><span><span class="ttl" style="display:block">${esc(p.n)}</span><span class="meta">${esc(p.lastLbl)}</span></span></button>${pGrid(p,"last")}</article>`}
  const k={score:"FINAL",news:"NEWS",video:"HIGHLIGHT"}[it.t];
  const b=it.w.map(badge).join("");
  return `<article class="card"><div class="kick">${b}${it.t==="video"?'<span style="color:var(--acc)">▶</span>':""}${k} · ${esc(it.d)}</div>
@@ -294,7 +299,7 @@ function upNext(){
 function renderFeed(){
  const types=[["all","All"],["score","Scores"],["stat","Stats"],["news","News"],["video","Highlights"]];
  const dk=d=>{const m=/^(Oct|Nov|Dec) (\d+)$/.exec(d);return m?({Oct:10,Nov:11,Dec:12}[m[1]])*100+ +m[2]:0};
- const items=FEED.filter(i=>on(i.w)&&(filter==="all"||i.t===filter)).sort((x,y)=>dk(y.d)-dk(x.d));
+ const items=FEED.filter(i=>on(i.w)&&(filter==="all"||i.t===filter)).sort((x,y)=>(y.ts||dk(y.d))-(x.ts||dk(x.d)));
  app.innerHTML=`<div class="grid"><div class="col">
   <div class="chips" role="group" aria-label="Filter feed">${types.map(([v,l])=>`<button class="chip" data-f="${v}" aria-pressed="${filter===v}">${l}</button>`).join("")}</div>
   ${filter==="all"||filter==="score"?hero():""}
@@ -316,7 +321,7 @@ function renderPlayers(){
  const list=P.filter(p=>follow.has(p.id));
  app.innerHTML=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${list.map(p=>`<section class="card">
   <button class="prow" data-p="${p.id}" style="padding:0"><span class="av" style="background:${p.c};width:48px;height:48px;font-size:16px">${esc(p.n.split(" ").map(s=>s[0]).join(""))}</span><span><span class="ttl" style="display:block;margin:0">${esc(p.n)}</span><span class="meta">${esc(p.pos)} · ${esc(p.team)}</span></span></button>
-  <p class="meta" style="margin:10px 0 0">${esc(p.seasonLbl)}</p>${statGrid(p.k,p.season)}${p.last?`<p class="meta" style="margin:10px 0 0">${esc(p.lastLbl)}</p>${statGrid(p.k,p.last)}`:""}</section>`).join("")||'<div class="card empty">You are not following any players.</div>'}</div>`;
+  <p class="meta" style="margin:10px 0 0">${esc(p.seasonLbl)}</p>${pGrid(p,"season")}${p.last?`<p class="meta" style="margin:10px 0 0">${esc(p.lastLbl)}</p>${pGrid(p,"last")}`:""}</section>`).join("")||'<div class="card empty">You are not following any players.</div>'}</div>`;
 }
 function vidCard(v){
  const p=plays(v);
@@ -351,8 +356,8 @@ let lastFocus=null;
 function openP(id){const p=pById(id);if(!p)return;lastFocus=document.activeElement;
  panel.innerHTML=`<div class="ph"><span class="av" style="background:${p.c}">${esc(p.n.split(" ").map(s=>s[0]).join(""))}</span><div><h2 id="pname" style="margin:0;font-size:24px;line-height:1.1">${esc(p.n)}</h2><span class="meta">${esc(p.pos)} · ${esc(p.team)}</span></div><button class="x" aria-label="Close" data-close>✕</button></div>
   <div class="card" style="margin-top:16px;background:var(--s1)"><div class="kick">STATUS</div><p style="margin:4px 0 0">${esc(p.status)}</p></div>
-  <div class="card" style="margin-top:12px"><div class="kick">${esc(p.seasonLbl.toUpperCase())}</div>${statGrid(p.k,p.season)}</div>
-  ${p.last?`<div class="card" style="margin-top:12px"><div class="kick">${esc(p.lastLbl.toUpperCase())}</div>${statGrid(p.k,p.last)}</div>`:""}
+  <div class="card" style="margin-top:12px"><div class="kick">${esc(p.seasonLbl.toUpperCase())}</div>${pGrid(p,"season")}</div>
+  ${p.last?`<div class="card" style="margin-top:12px"><div class="kick">${esc(p.lastLbl.toUpperCase())}</div>${pGrid(p,"last")}</div>`:""}
   <div class="card" style="margin-top:12px"><p style="margin:0">${esc(p.note)}</p>${p.next?`<p class="meta" style="margin:8px 0 0">Next: <span style="color:var(--acc)">${esc(p.next)}</span></p>`:""}</div>
   ${VIDS.filter(v=>v.w.includes(p.id)).length?`<div class="card" style="margin-top:12px"><div class="kick">HIGHLIGHTS</div><div class="vgrid" style="margin-top:8px">${VIDS.filter(v=>v.w.includes(p.id)).map(vidCard).join("")}</div></div>`:""}
   <div class="card" style="margin-top:12px"><div class="kick">NEWS &amp; STATS</div>${p.links.map(l=>`<div class="res">${ext(l[1],l[0])}</div>`).join("")}</div>`;
@@ -386,6 +391,200 @@ document.addEventListener("click",e=>{
  else if("close" in t.dataset){closeP();}
 });
 sheet.addEventListener("keydown",e=>{if(e.key==="Escape")closeP();});
+
+/* ===== Live data =====
+   Scores, schedules, news and player stats come from ESPN's public feeds and are fetched right in the
+   visitor's browser. New highlight clips come from clips.json, which a GitHub Action refreshes from the
+   NBA's and NFL's official YouTube channels. Nothing here needs a key or an account. */
+const API="https://site.api.espn.com/apis/site/v2/sports/";
+const WAPI="https://site.web.api.espn.com/apis/common/v3/sports/";
+// key -> [league path, ESPN team id, who in the hub this team covers, short note for "Up next"]
+const TL={
+ pit:["football/nfl","23",["pit"]],
+ six:["basketball/nba","20",["six","maxey","lebron"]],
+ phl:["baseball/mlb","22",["phl"]],
+ psb:["basketball/mens-college-basketball","213",["psb"]],
+ psf:["football/college-football","213",["psf"]],
+ eag:["football/nfl","21",["barkley"],"Barkley"],
+ dal:["football/nfl","6",["pickens"],"Pickens"],
+ osu:["basketball/mens-college-basketball","197",["clary"],"Clary"],
+ bay:["basketball/mens-college-basketball","239",["mingo"],"Mingo"],
+ scu:["basketball/mens-college-basketball","2541",["cochran"],"Cochran"]
+};
+const PL={barkley:["football/nfl","3929630","eag"],pickens:["football/nfl","4426354","dal"],maxey:["basketball/nba","4431678","six"],lebron:["basketball/nba","1966","six"],clary:["basketball/mens-college-basketball","5105844","osu"],mingo:["basketball/mens-college-basketball","5144108","bay"],cochran:[null,null,"scu"]};
+const BB=["PTS","REB","AST","STL","BLK","FG%","3P%","FT%"];
+let HERO=null,anyLive=false,liveOK=false,timer=null,busy=false,lastTry=0,sig="";
+
+async function getJSON(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+ try{const r=await fetch(u,{signal:c.signal,cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
+const ETZ="America/New_York";
+const fD=(d,o)=>new Intl.DateTimeFormat("en-US",{timeZone:ETZ,...o}).format(d);
+const dayKey=d=>fD(d,{year:"numeric",month:"2-digit",day:"2-digit"});
+const sDay=d=>fD(d,{month:"short",day:"numeric"});
+const wDay=d=>fD(d,{weekday:"short"});
+const tm=d=>fD(d,{hour:"numeric",minute:"2-digit"});
+const relDay=d=>{const n=new Date();if(dayKey(d)===dayKey(n))return +fD(d,{hour:"numeric",hourCycle:"h23"})>=17?"Tonight":"Today";
+ if(dayKey(d)===dayKey(new Date(n.getTime()+864e5)))return "Tomorrow";if(dayKey(d)===dayKey(new Date(n.getTime()-864e5)))return "Yesterday";return wDay(d)+", "+sDay(d)};
+const DAY=864e5;
+
+function parseEv(ev,teamId){
+ const c=(ev.competitions||[])[0]||{};const stt=c.status||ev.status||{};const st=stt.type||{};
+ const cs=c.competitors||[];const me=cs.find(x=>String(x.id??x.team?.id)===String(teamId));const op=cs.find(x=>x!==me);
+ if(!me||!op)return null;
+ const sc=x=>{const v=x.score;return v==null?"":typeof v==="object"?String(v.displayValue??v.value??""):String(v)};
+ const nm=x=>x.team?.shortDisplayName||x.team?.displayName||x.team?.abbreviation||"";
+ const date=new Date(ev.date||c.date);if(isNaN(date))return null;
+ const bc=(c.broadcasts||[]).map(b=>b.media?.shortName||(b.names||[]).join("/")).filter(Boolean)[0]||"";
+ const link=[...(ev.links||[]),...(c.links||[])].find(l=>(l.rel||[]).includes("summary")&&(l.rel||[]).includes("desktop"))?.href||"";
+ return {id:String(ev.id||c.id),date,state:st.state||"pre",done:!!st.completed,detail:st.shortDetail||st.detail||"",
+  home:me.homeAway==="home",opp:nm(op),me:sc(me),them:sc(op),win:me.winner===true?"W":op.winner===true?"L":"T",
+  bc,note:(c.notes||[])[0]?.headline||"",meName:nm(me),link};
+}
+const vsStr=g=>(g.home?"vs ":"@ ")+g.opp;
+const resStr=g=>`${g.win} ${g.me}-${g.them} ${vsStr(g)} · ${wDay(g.date)}, ${sDay(g.date)}`;
+const nextStr=g=>`${vsStr(g)} · ${relDay(g.date)}, ${tm(g.date)}${g.bc?" · "+g.bc:""}`;
+const matchup=g=>g.home?`${g.opp} @ ${g.meName}`:`${g.meName} @ ${g.opp}`;
+
+async function loadTeam(key){
+ const [path,id]=TL[key];
+ const [tj,sj]=await Promise.allSettled([getJSON(`${API}${path}/teams/${id}`),getJSON(`${API}${path}/teams/${id}/schedule`)]);
+ if(tj.status!=="fulfilled"&&sj.status!=="fulfilled")throw tj.reason;
+ const d={key,path,id,games:[]};
+ if(tj.status==="fulfilled"){const t=tj.value.team||{};d.rec=t.record?.items?.[0]?.summary||"";d.standing=t.standingSummary||"";
+  (t.nextEvent||[]).forEach(e=>{const g=parseEv(e,id);if(g)d.games.push(g)})}
+ if(sj.status==="fulfilled")(sj.value.events||[]).forEach(e=>{const g=parseEv(e,id);if(g&&!d.games.some(x=>x.id===g.id))d.games.push(g)});
+ d.games.sort((a,b)=>a.date-b.date);
+ // A game that is on now, or due to start, gets a fresh read from its own summary.
+ const now=Date.now();
+ for(const g of d.games.filter(g=>!g.done&&g.date-now<15*6e4&&now-g.date<6*36e5)){
+  try{const s=await getJSON(`${API}${path}/summary?event=${g.id}`);const h=s.header||{};
+   const f=parseEv({id:g.id,date:g.date.toISOString(),competitions:h.competitions,links:h.links},id);
+   if(f)Object.assign(g,f,{bc:g.bc||f.bc,link:g.link||f.link})}catch(e){}
+ }
+ return d;
+}
+async function loadNews(key){
+ const [path,id,ids]=TL[key];const j=await getJSON(`${API}${path}/news?team=${id}&limit=15`);
+ return (j.articles||[]).map(a=>{const cats=a.categories||[];const tms=cats.filter(c=>c.type==="team");
+   const ath=cats.filter(c=>c.type==="athlete").map(c=>String(c.athleteId));
+   const mine=tms.some(c=>String(c.teamId)===String(id));
+   const pw=Object.entries(PL).filter(([pid,v])=>v[1]&&ath.includes(v[1])).map(([pid])=>pid);
+   const own=TL[key][3]?[]:ids.filter(x=>T[x]);      // team keys the hub follows
+   let w=[...pw];if(mine&&tms.length<=3&&own.length)w=[...own,...pw];
+   const u=a.links?.web?.href||"";const ts=Date.parse(a.published||a.lastModified||"");
+   return {t:"news",w:[...new Set(w)],ts,d:isNaN(ts)?"":sDay(new Date(ts)),ttl:a.headline||"",src:"ESPN",u};
+  }).filter(n=>n.w.length&&n.ttl&&/^https:\/\//.test(n.u)&&!isNaN(n.ts)&&Date.now()-n.ts<21*DAY);
+}
+async function loadPlayer(pid){
+ const [path,aid]=PL[pid];if(!aid)return null;
+ const [ov,gl,at]=await Promise.allSettled([getJSON(`${WAPI}${path}/athletes/${aid}/overview`),getJSON(`${WAPI}${path}/athletes/${aid}/gamelog`),getJSON(`${WAPI}${path}/athletes/${aid}`)]);
+ const out={pid};const bb=path.startsWith("basketball");
+ const pick=(labels,vals)=>{if(!labels||!vals)return null;
+  if(bb){const k=BB.filter(l=>labels.includes(l));return k.length>=4?{k,v:k.map(l=>vals[labels.indexOf(l)])}:null}
+  const idx=labels.map((l,i)=>i).filter(i=>labels[i]!=="GP").slice(0,6);return idx.length?{k:idx.map(i=>labels[i]),v:idx.map(i=>vals[i])}:null};
+ if(ov.status==="fulfilled"){const s=ov.value.statistics||{};const sp=(s.splits||[])[0];
+  const r=pick(s.labels,sp?.stats);if(r){out.season=r;const gi=(s.labels||[]).indexOf("GP");out.seasonLbl=(sp.displayName||"This season")+(gi>=0?` · ${sp.stats[gi]} games`:"")}}
+ if(gl.status==="fulfilled"){const j=gl.value;const evs=j.events||{};const stats={};
+  for(const st of j.seasonTypes||[])for(const c of st.categories||[])for(const e of c.events||[])if(e&&e.eventId&&Array.isArray(e.stats))stats[e.eventId]=e.stats;
+  const ids=Object.keys(evs).filter(i=>stats[i]).sort((a,b)=>new Date(evs[b].gameDate)-new Date(evs[a].gameDate));
+  if(ids.length){const e=evs[ids[0]];const r=pick(j.labels,stats[ids[0]]);const dt=new Date(e.gameDate);
+   if(r){out.last=r;out.lastTs=dt.getTime();out.lastLbl=`Last game: ${e.gameResult||""} ${e.score||""} ${e.atVs||""} ${e.opponent?.abbreviation||e.opponent?.displayName||""}, ${sDay(dt)}`.replace(/\s+/g," ")}}}
+ if(at.status==="fulfilled"){const a=at.value.athlete||{};const inj=(a.injuries||[])[0];
+  out.status=inj?`${inj.status||"Injured"}${inj.details?.type?" ("+inj.details.type+")":inj.type?.description?" ("+inj.type.description+")":""}, per ESPN's injury report.`:"No injury listed on ESPN."}
+ return out;
+}
+
+async function refresh(){
+ if(busy)return;if(document.hidden){schedule();return}
+ busy=true;lastTry=Date.now();
+ try{
+  const keys=Object.keys(TL);
+  const [teams,news,players,clips]=await Promise.all([
+   Promise.allSettled(keys.map(loadTeam)),
+   Promise.allSettled(keys.map(loadNews)),
+   Promise.allSettled(Object.keys(PL).map(loadPlayer)),
+   fetch("clips.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);
+  const TD={};teams.forEach(r=>{if(r.status==="fulfilled")TD[r.value.key]=r.value});
+  const okTeams=Object.keys(TD).length;
+  if(!okTeams){liveOK=false;anyLive=false;note(false);return}
+  liveOK=true;const now=Date.now();
+  // Teams tab
+  for(const t of TEAMS){const d=TD[t.id];if(!d)continue;
+   const done=d.games.filter(g=>g.done).slice(-5).reverse();const up=d.games.filter(g=>!g.done);
+   const active=(done[0]&&now-done[0].date<45*DAY)||(up[0]&&up[0].date-now<45*DAY);
+   if(!active)continue;                         // offseason: keep the saved note
+   if(d.rec)t.rec=d.rec;if(d.standing)t.sub=d.standing;
+   if(done.length){t.last=resStr(done[0]);t.form=done.map(g=>[g.win,(g.home?"":"@ ")+g.opp,g.me+"-"+g.them]);t.formLbl="Last "+done.length}
+   if(up[0])t.next=up[0].state==="in"?`${vsStr(up[0])} · LIVE ${up[0].me}-${up[0].them}, ${up[0].detail}`:nextStr(up[0]);
+   else t.next="Nothing scheduled yet";
+  }
+  // Up next, the big scoreboard card, and final scores
+  const all=new Map();
+  for(const [k,d] of Object.entries(TD))for(const g of d.games){const ids=TL[k][2];const ex=all.get(g.id);
+   if(ex){ex.ids=[...new Set([...ex.ids,...ids])];if(TL[k][3])ex.who.push(TL[k][3])}
+   else all.set(g.id,{...g,ids:[...ids],who:TL[k][3]?[TL[k][3]]:[],key:k})}
+  const games=[...all.values()].sort((a,b)=>a.date-b.date);
+  anyLive=games.some(g=>g.state==="in");
+  const up=games.filter(g=>!g.done&&g.date-now<10*DAY&&(g.state==="in"||g.date>now-6*36e5));
+  NEXT.length=0;up.slice(0,10).forEach(g=>NEXT.push([`${wDay(g.date)} ${fD(g.date,{month:"numeric",day:"numeric"})}`,g.state==="in"?"LIVE":tm(g.date),matchup(g),[...g.who,g.state==="in"?`${g.me}-${g.them}, ${g.detail}`:g.bc].filter(Boolean).join(" · "),g.ids]));
+  HERO=[...games.filter(g=>g.state==="in"),
+   ...games.filter(g=>!g.done&&g.state!=="in"&&dayKey(g.date)===dayKey(new Date(now))),
+   ...games.filter(g=>g.done&&now-g.date<14*36e5).reverse(),
+   ...games.filter(g=>!g.done&&g.state!=="in"&&g.date>now&&g.date-now<3*DAY)];
+  // Players
+  const PD={};players.forEach(r=>{if(r.status==="fulfilled"&&r.value)PD[r.value.pid]=r.value});
+  for(const p of P){const d=PD[p.id];const tk=PL[p.id]?.[2];
+   if(d){if(d.season){p.seasonK=d.season.k;p.season=d.season.v;p.seasonLbl=d.seasonLbl}
+    if(d.last){p.lastK=d.last.k;p.last=d.last.v;p.lastLbl=d.lastLbl;p.lastTs=d.lastTs}
+    if(d.status)p.status=d.status}
+   if(tk&&TD[tk]&&TD[tk].rec&&/\(\d+-\d+(-\d+)?\)/.test(p.team))p.team=p.team.replace(/\(\d+-\d+(-\d+)?\)/,"("+TD[tk].rec+")");
+   if(tk&&TD[tk]){const g=TD[tk].games.find(g=>!g.done);p.next=g?(g.state==="in"?`LIVE ${g.me}-${g.them} ${vsStr(g)}, ${g.detail}`:nextStr(g)):""}
+  }
+  // Feed: final scores, ESPN news, and fresh stat lines
+  const items=[];
+  for(const g of games.filter(g=>g.done&&now-g.date<10*DAY)){
+   const w=g.win==="W";const a=w?[g.meName,g.me]:[g.opp,g.them],b=w?[g.opp,g.them]:[g.meName,g.me];
+   items.push({t:"score",w:g.ids,ts:g.date.getTime(),d:sDay(g.date),ttl:`${a[0]} ${a[1]}, ${b[0]} ${b[1]}`,sub:g.note||"",src:"ESPN Gamecast",u:g.link||"https://www.espn.com"})}
+  const seen=new Map();
+  news.forEach(r=>{if(r.status!=="fulfilled")return;for(const n of r.value){const ex=seen.get(n.u);if(ex)ex.w=[...new Set([...ex.w,...n.w])];else seen.set(n.u,n)}});
+  const byKey={};[...seen.values()].sort((a,b)=>b.ts-a.ts).forEach(n=>{const k=n.w.join();byKey[k]=(byKey[k]||0)+1;if(byKey[k]<=4)items.push(n)});
+  for(const p of P)if(p.lastTs&&now-p.lastTs<10*DAY)items.push({t:"stat",w:[p.id],ts:p.lastTs,d:sDay(new Date(p.lastTs)),p:p.id});
+  if(items.length>=3){FEED.length=0;items.forEach(i=>FEED.push(i))}
+  // New highlight clips from the official channels
+  if(clips&&Array.isArray(clips.clips))for(const c of clips.clips.slice().reverse()){
+   if(!c||!/^[\w-]{11}$/.test(c.yt||"")||VIDS.some(v=>v.yt===c.yt))continue;
+   const w=(c.w||[]).filter(x=>ALL.includes(x));if(!w.length)continue;const ts=Date.parse(c.at||"");
+   const v={w,d:isNaN(ts)?"New":sDay(new Date(ts)),ttl:String(c.ttl||"Highlights"),src:String(c.src||"YouTube"),plat:"YouTube",len:"",yt:c.yt,u:"https://www.youtube.com/watch?v="+c.yt,ts};
+   v.k=hashId(v.u);VIDS.unshift(v)}
+  VIDS.sort((a,b)=>(b.ts||0)-(a.ts||0));
+  note(true,okTeams<Object.keys(TL).length);
+  const s=JSON.stringify([TEAMS,NEXT,HERO,FEED,P.map(p=>[p.season,p.last,p.status,p.next]),VIDS.length]);
+  if(s!==sig){sig=s;render()}
+ }catch(e){console.warn("Live refresh failed",e);if(!liveOK)note(false)}
+ finally{busy=false;schedule()}
+}
+function note(ok,partial){
+ const n=document.getElementById("livenote"),u=document.getElementById("upd");
+ if(ok){n.innerHTML=`<b>${anyLive?'<span class="dot"></span>':""}Live from ESPN.</b> Scores, schedules, news and stats refresh on their own: every 30 seconds while one of your games is on, every 5 minutes otherwise.${partial?" A few teams didn't load this time and keep their last numbers.":""}`;
+  u.innerHTML=`Updated <b>${esc(fD(new Date(),{weekday:"short",month:"short",day:"numeric"}))} · ${esc(tm(new Date()))} ET</b>`}
+ else n.innerHTML=`<b>Couldn't reach ESPN just now.</b> ${liveOK?"Showing the last scores that loaded.":"Showing the saved snapshot from Dec 4."} Trying again in a minute.`;
+}
+function schedule(){clearTimeout(timer);timer=setTimeout(refresh,!liveOK?60000:anyLive?30000:300000)}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastTry>60000)refresh()});
+function heroLive(g){
+ const live=g.state==="in",fin=g.done;
+ const away=g.home?[g.opp,g.them]:[g.meName,g.me],home=g.home?[g.meName,g.me]:[g.opp,g.them];
+ const kick=live?`<span class="dot"></span><span style="color:var(--live)">LIVE</span> ${esc(g.detail)}`:fin?`<span style="color:var(--acc)">FINAL</span> ${esc(relDay(g.date))}`:`<span style="color:var(--acc)">${esc(relDay(g.date).toUpperCase())}</span>`;
+ const mid=live||fin?`<div class="time" style="${fin?"color:var(--ink)":""}">${esc(away[1])}-${esc(home[1])}</div>`:`<div class="time">${esc(tm(g.date))} ET</div>`;
+ const meta=[g.bc,g.note].filter(Boolean).join(" · ");
+ return `<section class="card hero" aria-label="${live?"Live game":fin?"Final score":"Next game"}">
+  <div class="kick">${g.ids.filter(x=>T[x]).map(badge).join("")}${kick}${meta?" · "+esc(meta):""}</div>
+  <div class="vs"><div><div class="tm">${esc(away[0])}</div></div><div class="at">@</div><div><div class="tm">${esc(home[0])}</div></div></div>
+  ${mid}
+  ${g.link?`<div style="text-align:center">${ext(g.link,"Gamecast on ESPN")}</div>`:""}
+ </section>`;
+}
+refresh();
 render();
 }
 </script>

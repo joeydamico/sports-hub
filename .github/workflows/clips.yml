@@ -1,0 +1,31 @@
+name: Refresh highlight clips
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clips
+  cancel-in-progress: false
+
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch new clips from the official channels
+        run: python3 scripts/fetch_clips.py
+      - name: Save clips.json if it changed
+        run: |
+          if git diff --quiet --exit-code -- clips.json && git ls-files --error-unmatch clips.json >/dev/null 2>&1; then
+            echo "No new clips"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add clips.json
+          git commit -m "Update highlight clips"
+          git push
