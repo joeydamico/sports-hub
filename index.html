@@ -449,13 +449,10 @@ const matchup=g=>g.home?`${g.opp} @ ${g.meName}`:`${g.meName} @ ${g.opp}`;
 
 async function loadTeam(key){
  const [path,id]=TL[key];
- const [tj,sj]=await Promise.allSettled([getJSON(`${API}${path}/teams/${id}`),getJSON(`${API}${path}/teams/${id}/schedule`)]);
- if(tj.status!=="fulfilled"&&sj.status!=="fulfilled")throw tj.reason;
- const d={key,path,id,games:[]};
- if(tj.status==="fulfilled"){const t=tj.value.team||{};d.rec=t.record?.items?.[0]?.summary||"";d.standing=t.standingSummary||"";
-  (t.nextEvent||[]).forEach(e=>{const g=parseEv(e,id);if(g)d.games.push(g)})}
- if(sj.status==="fulfilled"){const t=sj.value.team||{};d.rec=d.rec||t.recordSummary||"";d.standing=d.standing||t.standingSummary||""}
- if(sj.status==="fulfilled")(sj.value.events||[]).forEach(e=>{const g=parseEv(e,id);if(g&&!d.games.some(x=>x.id===g.id))d.games.push(g)});
+ // (ESPN's single-team page doesn't allow other sites to read it; the schedule feed has everything needed.)
+ const sj=await getJSON(`${API}${path}/teams/${id}/schedule`);
+ const t=sj.team||{};const d={key,path,id,games:[],rec:t.recordSummary||"",standing:t.standingSummary||""};
+ (sj.events||[]).forEach(e=>{const g=parseEv(e,id);if(g&&!d.games.some(x=>x.id===g.id))d.games.push(g)});
  d.games.sort((a,b)=>a.date-b.date);
  // A game that is on now, or due to start, gets a fresh read from its own summary.
  const now=Date.now();
