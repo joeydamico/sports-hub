@@ -415,8 +415,10 @@ const PL={barkley:["football/nfl","3929630","eag"],pickens:["football/nfl","4426
 const BB=["PTS","REB","AST","STL","BLK","FG%","3P%","FT%"];
 let HERO=null,anyLive=false,liveOK=false,timer=null,busy=false,lastTry=0,sig="";
 
+const DEBUG=/[?&]debug\b/.test(location.search),FAILS=new Set();
 async function getJSON(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
- try{const r=await fetch(u,{signal:c.signal,cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
+ try{const r=await fetch(u,{signal:c.signal,cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
+ catch(e){FAILS.add(u.replace(/^https:\/\/[^/]+\/apis\/[^/]+\/(v\d\/)?(sports\/)?/,"").replace(/\d{3,}/g,"#")+" "+(e.message||e));throw e}finally{clearTimeout(t)}}
 const ETZ="America/New_York";
 const fD=(d,o)=>new Intl.DateTimeFormat("en-US",{timeZone:ETZ,...o}).format(d);
 const dayKey=d=>fD(d,{year:"numeric",month:"2-digit",day:"2-digit"});
@@ -452,6 +454,7 @@ async function loadTeam(key){
  const d={key,path,id,games:[]};
  if(tj.status==="fulfilled"){const t=tj.value.team||{};d.rec=t.record?.items?.[0]?.summary||"";d.standing=t.standingSummary||"";
   (t.nextEvent||[]).forEach(e=>{const g=parseEv(e,id);if(g)d.games.push(g)})}
+ if(sj.status==="fulfilled"){const t=sj.value.team||{};d.rec=d.rec||t.recordSummary||"";d.standing=d.standing||t.standingSummary||""}
  if(sj.status==="fulfilled")(sj.value.events||[]).forEach(e=>{const g=parseEv(e,id);if(g&&!d.games.some(x=>x.id===g.id))d.games.push(g)});
  d.games.sort((a,b)=>a.date-b.date);
  // A game that is on now, or due to start, gets a fresh read from its own summary.
@@ -566,6 +569,7 @@ async function refresh(){
 }
 function note(ok,partial){
  const n=document.getElementById("livenote"),u=document.getElementById("upd");
+ if(DEBUG){n.textContent="DEBUG fails: "+([...FAILS].join(" | ")||"none");return}
  if(ok){n.innerHTML=`<b>${anyLive?'<span class="dot"></span>':""}Live from ESPN.</b> Scores, schedules, news and stats refresh on their own: every 30 seconds while one of your games is on, every 5 minutes otherwise.${partial?" A few teams didn't load this time and keep their last numbers.":""}`;
   u.innerHTML=`Updated <b>${esc(fD(new Date(),{weekday:"short",month:"short",day:"numeric"}))} · ${esc(tm(new Date()))} ET</b>`}
  else n.innerHTML=`<b>Couldn't reach ESPN just now.</b> ${liveOK?"Showing the last scores that loaded.":"Showing the saved snapshot from Dec 4."} Trying again in a minute.`;
