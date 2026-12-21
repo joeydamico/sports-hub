@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sports Hub</title>
+<meta name="description" content="A personal sports hub: scores, stat lines, news and highlights for the teams and players you follow.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a fan's scoreboard app, fast and confident
+   IDEA: a stadium scoreboard in your pocket, one feed for every team you follow
+   PICTURE: tonight's game as a big scoreboard card at the top
+   COLOUR and TYPE: night ground, electric lime accent, team colours on badges; Space Grotesk numbers, Inter text
+   LAYOUT: tabs on top, feed with an "Up next" rail beside it on wide screens */
+:root{color-scheme:dark;--bg:#0B0E13;--s1:#151A22;--s2:#1E2530;--line:#252C38;--ink:#F2F4F7;--mut:#A3ADBB;--acc:#C8F03C;--live:#FF6B5E;--win:#7EE0A1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3,.num{font-family:"Space Grotesk",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,14px)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px 0 10px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.top h1{margin:0;font-size:clamp(28px,5vw,40px);line-height:1.05;letter-spacing:-.5px}
+.stamp{font-size:13px;color:var(--mut)}
+.stamp b{color:var(--ink);font-weight:600}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto}
+.tab{flex:none;min-height:46px;padding:0 16px;border:0;background:none;color:var(--mut);font-weight:600;border-bottom:3px solid transparent}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.note{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--s1);font-size:13px;color:var(--mut)}
+.note b{color:var(--ink)}
+</style>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <div class="stamp">Following 5 teams and 8 players</div>
+      <h1>Your Hub</h1>
+    </div>
+    <div class="stamp">Updated <b>Fri, Dec 4 · 11:50 AM ET</b></div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-v="feed" aria-selected="true">Feed</button>
+    <button class="tab" role="tab" data-v="scores" aria-selected="false">Teams &amp; scores</button>
+    <button class="tab" role="tab" data-v="players" aria-selected="false">Players</button>
+    <button class="tab" role="tab" data-v="video" aria-selected="false">Highlights</button>
+    <button class="tab" role="tab" data-v="following" aria-selected="false">Following</button>
+  </nav>
+  <p class="note"><b>This is a snapshot from Dec 4.</b> Scores and stats come from ESPN and the official team, school and league sites. News comes from ESPN, team sites and local beat writers. To update it, tell Claude "refresh my hub."</p>
+</header>
+
+<style>
+main{padding:18px 0 60px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 340px}}
+.col{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--s1);border-radius:18px;padding:16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 15px;border-radius:20px;border:1px solid var(--line);background:none;color:#C9D0DA;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#0B0E13}
+.kick{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;padding:0 6px;border-radius:7px;font-size:11px;font-weight:700;color:#fff}
+.hero{padding:20px;display:grid;gap:14px}
+.hero .vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;text-align:center}
+.hero .tm{font-family:"Space Grotesk";font-size:clamp(22px,4vw,34px);font-weight:700;line-height:1.1}
+.hero .at{color:var(--mut);font-weight:600}
+.time{font-family:"Space Grotesk";font-size:clamp(28px,6vw,46px);font-weight:700;color:var(--acc);text-align:center;line-height:1}
+.ttl{margin:4px 0 0;font-size:16px;font-weight:600;line-height:1.35}
+.meta{font-size:13px;color:var(--mut)}
+.src{font-size:13px;color:var(--mut);text-decoration:none}
+.src:hover{color:var(--ink);text-decoration:underline}
+.statrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.st{background:var(--s2);border-radius:12px;padding:10px}
+.st .num{font-size:20px;font-weight:700;display:block;line-height:1.2}
+.st small{font-size:11px;color:var(--mut);font-weight:600}
+.res{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
+.res:first-of-type{border-top:0}
+.W{color:var(--win);font-weight:700}.L{color:var(--live);font-weight:700}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.vc{display:flex;flex-direction:column;background:var(--s1);border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;border:1px solid var(--line)}
+.vc:hover{border-color:var(--acc)}
+.vthumb{position:relative;aspect-ratio:21/9;background:var(--s2);display:flex;align-items:center;justify-content:center}
+.vplay{width:54px;height:54px;border-radius:27px;background:var(--ink);color:#0B0E13;display:flex;align-items:center;justify-content:center;font-size:20px;padding-left:4px}
+.vplat{position:absolute;left:10px;top:10px;font-size:11px;font-weight:700;background:#0B0E13;padding:4px 8px;border-radius:6px}
+.vlen{position:absolute;right:10px;bottom:10px;font-size:12px;font-weight:600;background:#0B0E13;padding:3px 7px;border-radius:6px}
+.vbody{padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+.link{color:var(--acc);font-weight:600;text-decoration:none;font-size:14px}
+.link:hover{text-decoration:underline}
+</style>
+<main class="wrap" id="app" aria-live="polite"></main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:22px 22px 0 0;width:min(640px,100%);max-height:88vh;overflow:auto;padding:20px}
+@media(min-width:700px){.sheet{align-items:center}.panel{border-radius:22px}}
+.ph{display:flex;gap:14px;align-items:center}
+.av{width:60px;height:60px;border-radius:30px;display:flex;align-items:center;justify-content:center;font-family:"Space Grotesk";font-weight:700;font-size:20px;color:#fff;flex:none}
+.x{margin-left:auto;width:44px;height:44px;border-radius:22px;border:0;background:var(--s1)}
+.prow{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.prow:first-child{border-top:0}
+.sw{width:52px;height:30px;border-radius:15px;border:0;background:var(--s2);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:11px;background:var(--mut);transition:left .15s}
+.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::after{left:26px;background:#0B0E13}
+.vc{font:inherit;text-align:left;padding:0;cursor:pointer;width:100%}
+.vthumb.has{background:linear-gradient(135deg,#1E2530,#2a3a12)}
+.vplay.has{background:var(--acc)}
+.player{margin-top:16px;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+.player iframe{width:100%;height:100%;display:block;border:0}
+.player.tall{aspect-ratio:auto;min-height:320px;background:none;display:block}
+.xpost{display:flex;justify-content:center}
+.vthumb.has{background-size:cover;background-position:center}
+.player .off{padding:20px;text-align:center;color:var(--mut);font-size:14px;max-width:440px}
+.player .off b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--s1);color:var(--ink);font-weight:600;font-size:14px;display:inline-flex;align-items:center;text-decoration:none}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#0B0E13}
+.btn:disabled{opacity:.5;cursor:default}
+.vmsg{font-size:13px;color:var(--mut);margin:10px 0 0}
+.vmsg.err{color:var(--live)}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="pname"><div class="panel" id="panel"></div></div>
+
+<script>
+{
+const T={
+ pit:{n:"Steelers",full:"Pittsburgh Steelers",ab:"PIT",c:"#C99400",lg:"NFL"},
+ six:{n:"76ers",full:"Philadelphia 76ers",ab:"PHI",c:"#006BB6",lg:"NBA"},
+ phl:{n:"Phillies",full:"Philadelphia Phillies",ab:"PHI",c:"#C8102E",lg:"MLB"},
+ psb:{n:"Penn State hoops",full:"Penn State men's basketball",ab:"PSU",c:"#1E407C",lg:"NCAA basketball"},
+ psf:{n:"Penn State football",full:"Penn State football",ab:"PSU",c:"#1E407C",lg:"NCAA football"}
+};
+const TEAMS=[
+ {id:"pit",rec:"7-4",sub:"84% playoff chance (CBS Sports)",last:"W 27-5 vs Broncos · Fri, Nov 27",next:"vs Texans · Sun, Dec 6, 8:20 PM · SNF",
+  form:[["W","Broncos","27-5"],["L","@ Eagles","16-19"],["L","@ Bengals","18-38"],["W","Browns","27-6"],["W","@ Saints","16-10"]]},
+ {id:"six",rec:"18-5",sub:"1st in the East",last:"W 119-103 vs Nuggets · Wed, Dec 2",next:"@ Hawks · Tonight, 7:00 PM · NBA Cup quarterfinal",
+  form:[["W","Nuggets","119-103"],["W","Grizzlies","103-97"],["L","@ Rockets","93-131"],["W","@ Pacers","111-87"],["W","Heat","111-104"]]},
+ {id:"phl",rec:"Offseason",sub:"MLB lockout began Dec 2",last:"Added Gleyber Torres, Daulton Varsho, Ramón Laureano (MLB.com)",next:"Spring training: on hold until a new labor deal",form:[]},
+ {id:"psb",rec:"7-2",sub:"Ivan Jurić leads: 16.8 PPG, 13.4 RPG",last:"W 97-64 vs UAlbany · Tue, Dec 1",next:"vs Nebraska · Tue, Dec 8, 8:00 PM",formLbl:"Recent results (Memphis game not pulled yet)",
+  form:[["W","UAlbany","97-64"],["W","Mississippi State (Bahamas)","68-63"],["W","New Haven","86-52"],["W","Mercyhurst","72-57"],["L","Pitt (Palestra)","76-82"]]},
+ {id:"psf",rec:"7-5",sub:"4-5 Big Ten · Matt Campbell's first season",last:"W 27-26 @ Maryland · Sat, Nov 28",next:"Bowl game: picks are announced this Sunday",
+  form:[["W","@ Maryland","27-26"],["L","Rutgers","24-25"],["W","Minnesota","42-14"],["W","@ Washington","28-25"],["W","Purdue","31-17"]]}
+];
+const K={bb:["PTS","REB","AST","STL","BLK","FG%","3P%","FT%"],rb:["CAR","RUSH YDS","YPC","RUSH TD","REC","REC YDS"],wr:["REC","TGT","YDS","Y/R","TD","LONG"],sp:["GS","W-L","ERA","IP","K","BB","WHIP"]};
+const P=[
+ {id:"barkley",n:"Saquon Barkley",pos:"RB",k:"rb",team:"Philadelphia Eagles (4-7)",c:"#004C54",
+  status:"Neck stinger. Limited in practice Wed and Thu, trending toward playing.",
+  season:["91","378","4.2","4","7","41"],seasonLbl:"2026 season · 9 games through Week 12",
+  last:["5","7","1.4","0","0","0"],lastLbl:"Last game: W 39-38 @ Cowboys, Nov 26 (left with a stinger)",
+  note:"Week 11 vs the Steelers: 17 carries, 75 yards, 1 TD.",next:"@ Cardinals · Sun, Dec 6, 4:05 PM",
+  links:[["Practicing again Thursday (Inquirer's Olivia Reiner, via CBS)","https://www.cbssports.com/fantasy/football/news/eagles-saquon-barkley-practicing-again-thursday/"],["Season stats (StatMuse)","https://www.statmuse.com/nfl/ask/saqoun-barkley-this-year"]]},
+ {id:"pickens",n:"George Pickens",pos:"WR",k:"wr",team:"Dallas Cowboys",c:"#003594",
+  status:"Healthy. Playing 2026 on the franchise tag.",
+  season:["62","98","847","13.7","6","53"],seasonLbl:"2026 season · 11 games",
+  last:["5","9","67","13.4","0","36"],lastLbl:"Last game: L 38-39 vs Eagles, Nov 26",
+  note:"Week 10 vs the 49ers: 11 catches, 145 yards, 3 TD.",next:"",
+  links:[["Game log (ESPN)","https://www.espn.com/nfl/player/gamelog/_/id/4426354/george-pickens"],["Stats and bio (Cowboys)","https://www.dallascowboys.com/team/players-roster/george-pickens/"]]},
+ {id:"maxey",n:"Tyrese Maxey",pos:"G",k:"bb",team:"Philadelphia 76ers",c:"#006BB6",
+  status:"Healthy. Sixers' leading scorer.",
+  season:["25.1","3.4","5.7","1.2","0.4","47.6","34.5","89.6"],seasonLbl:"2026-27 season · 22 games",
+  last:["26","11","7","4","0","38.9","16.7","100"],lastLbl:"Last game: W 119-103 vs Nuggets, Dec 2 (11-of-11 FT)",
+  note:"Scored 29 the night before vs Memphis. Season high: 38 at Charlotte.",next:"@ Hawks · Tonight, 7:00 PM",
+  links:[["Game log (ESPN)","https://www.espn.com/nba/player/gamelog/_/id/4431678/tyrese-maxey"],["Stats (Basketball Reference)","https://www.basketball-reference.com/players/m/maxeyty01.html"]]},
+ {id:"lebron",n:"LeBron James",pos:"F",k:"bb",team:"Philadelphia 76ers",c:"#006BB6",
+  status:"Sat out Wednesday for back management. Off the injury report for tonight.",
+  season:["17.5","6.9","6.8","1.1","0.6","50.7","34.8","74.2"],seasonLbl:"2026-27 season · 17 games",
+  last:["20","7","7","1","0","75.0","66.7","0.0"],lastLbl:"Last game: W 103-97 vs Grizzlies, Dec 1 (9-of-12 FG)",
+  note:"First season in Philly, his 24th in the NBA.",next:"@ Hawks · Tonight, 7:00 PM",
+  links:[["Removed from injury report (CBS Sports)","https://www.cbssports.com/fantasy/basketball/news/76ers-lebron-james-omitted-from-injury-report/"],["Season stats (NBA.com)","https://www.nba.com/stats/player/2544"]]},
+ {id:"suarez",n:"Ranger Suárez",pos:"SP",k:"sp",team:"Boston Red Sox",c:"#BD3039",
+  status:"Offseason. MLB is in a lockout.",
+  season:["28","8-5","3.22","148.1","140","46","1.19"],seasonLbl:"2026 season (last completed) · first year with Boston",
+  last:null,lastLbl:"",
+  note:"Signed a 5-year, $130M deal in January after eight seasons with the Phillies.",next:"",
+  links:[["2026 season stats (CBS Sports)","https://www.cbssports.com/mlb/players/2898212/ranger-surezs"],["Red Sox finalize the deal (ESPN)","https://africa.espn.com/mlb/story/_/id/47682067/red-sox-finalize-five-year-130m-deal-lhp-ranger-suarez"]]},
+ {id:"clary",n:"Kanye Clary",pos:"G",k:"bb",team:"Oklahoma State (5th year) · ex-Penn State",c:"#FF7300",
+  status:"Back after a groin injury that cost him the opener. Coming off the bench so far.",
+  season:["5.7","0.0","2.0","0.3","0.0","25.0","33.3","83.3"],seasonLbl:"2026-27 season · 3 games listed on ESPN",
+  last:["14","0","0","1","0","23.1","30.0","83.3"],lastLbl:"At Texas A&M, Nov 12 (latest full box score I could pull)",
+  note:"2025-26 at OSU: 10.6 PPG, 2.9 RPG, 4.6 APG, 38.5 FG%, 35.5 3P%, 80.7 FT%.",next:"",
+  links:[["Clary's return vs Texas A&M (On SI)","https://www.si.com/college/oklahomastate/basketball/kanye-clary-performance-takeaways-oklahoma-state-cowboys-falls-texas-a-m"],["Player page (ESPN)","https://www.espn.com/mens-college-basketball/player/_/id/5105844/kanye-clary"]]},
+ {id:"cochran",n:"KJ Cochran",pos:"G",k:"bb",team:"Santa Clara (So.) · West Chester, PA",c:"#862633",
+  status:"Healthy. Missed the first eight games with a leg injury and returned Nov 28.",
+  season:["18.5","—","—","—","—","—","—","—"],seasonLbl:"2026-27 season · 2 games (only points are published so far)",
+  last:["30","3","—","—","—","63.2","66.7","—"],lastLbl:"Last game: W 101-76 vs Fresno State, Dec 2 · 12-19 FG, 6-9 3PT, 26 min",
+  note:"His first double-figure game of the season. 2025-26: 4.8 PPG as a freshman.",next:"",
+  links:[["Cochran scores 30 (Santa Clara)","https://santaclarabroncos.com/news/2026/12/2/mens-basketball-cochran-scores-30-as-broncos-bury-bulldogs.aspx"],["AP game story","https://medicinehatnews.com/sports/national-sports/2026/12/02/k-j-cochran-scores-30-for-santa-clara-in-101-76-victory-over-fresno-state/"]]},
+ {id:"mingo",n:"Kayden Mingo",pos:"G",k:"bb",team:"Baylor (So.) · ex-Penn State",c:"#154734",
+  status:"Healthy. Playing alongside his brother Dylan, a freshman.",
+  season:["16.3","4.0","4.3","1.1","0.1","42.5","33.3","66.7"],seasonLbl:"2026-27 season · 8 games",
+  last:["26","2","3","0","0","52.9","33.3","85.7"],lastLbl:"Last game: L 69-88 vs TCU, Nov 27 (career high)",
+  note:"Scored 19 in the win over No. 15 Alabama and 23 vs No. 7 Texas. 2025-26 at Penn State: 13.7 PPG.",next:"",
+  links:[["Career-high 26 vs TCU (Baylor)","https://baylorbears.com/news/2026/11/27/mens-basketball-mbb-drops-88-69-contest-to-tcu-at-players-era-16"],["Player page (ESPN)","https://www.espn.com/mens-college-basketball/player/_/id/5144108/kayden-mingo"]]}
+];
+const VIDS=[
+ {w:["six","maxey"],d:"Dec 2",ttl:"Shorthanded Sixers handle the Nuggets: game highlights",src:"Philadelphia 76ers",plat:"YouTube",len:"",yt:"ai_eNsLctEo",u:"https://www.youtube.com/watch?v=ai_eNsLctEo"},
+ {w:["six","maxey"],d:"Dec 2",ttl:"Nuggets at 76ers: full game highlights",src:"NBA",plat:"YouTube",len:"",yt:"-6JmRL72m9w",u:"https://www.youtube.com/watch?v=-6JmRL72m9w"},
+ {w:["six","lebron","maxey"],d:"Dec 1",ttl:"Sixers beat the Grizzlies on the first night of a back-to-back",src:"Philadelphia 76ers",plat:"YouTube",len:"",yt:"dtvg4LBNhP4",u:"https://www.youtube.com/watch?v=dtvg4LBNhP4"},
+ {w:["cochran"],d:"Dec 2",ttl:"Cochran's 30 vs Fresno State: recap with Santa Clara's posts from the game",src:"Santa Clara Athletics",plat:"Recap",len:"",u:"https://santaclarabroncos.com/news/2026/12/2/mens-basketball-cochran-scores-30-as-broncos-bury-bulldogs.aspx"},
+ {w:["mingo"],d:"Nov 27",ttl:"“22 points for Kayden!” Mingo on his way to a career-high 26 vs TCU",src:"Baylor MBB",plat:"X",len:"",u:"https://pic.twitter.com/2dnIxfAEzv"},
+ {w:["psf"],d:"Nov 28",ttl:"Penn State at Maryland: extended highlights of the 20-point comeback",src:"Big Ten Football",plat:"YouTube",len:"",yt:"-j-kkLcvFh0",u:"https://www.youtube.com/watch?v=-j-kkLcvFh0"},
+ {w:["psf"],d:"Nov 28",ttl:"Penn State 27, Maryland 26: video highlights and play breakdowns",src:"ESPN",plat:"ESPN",len:"",u:"https://www.espn.com/college-football/video/_/gameId/401858539"},
+ {w:["pit"],d:"Nov 27",ttl:"Broncos vs Steelers: Week 12 game highlights",src:"NFL",plat:"YouTube",len:"",yt:"MafaSaRZiBg",u:"https://www.youtube.com/watch?v=MafaSaRZiBg"},
+ {w:["pit"],d:"Nov 27",ttl:"Best defensive plays vs Denver: Watt's fumble-return TD, Ramsey's pick-six",src:"Steelers.com",plat:"Steelers.com",len:"",u:"https://www.steelers.com/video/highlights-best-defensive-plays-vs-broncos-week-12"},
+ {w:["barkley","pickens"],d:"Nov 26",ttl:"Eagles 39, Cowboys 38: Thanksgiving game highlights",src:"NFL",plat:"YouTube",len:"",yt:"jXmdND-z0_8",u:"https://www.youtube.com/watch?v=jXmdND-z0_8"},
+ {w:["barkley"],d:"Nov 22",ttl:"Barkley's 75-yard day vs the Steelers, Week 11",src:"NFL.com",plat:"NFL.com",len:"",u:"https://www.nfl.com/players/saquon-barkley/"},
+ {w:["clary"],d:"Recent",ttl:"Kanye Clary clips: step-back threes and game highlights",src:"ESPN player page",plat:"ESPN",len:"",u:"https://www.espn.com/mens-college-basketball/player/_/id/5105844/kanye-clary"},
+ {w:["phl"],d:"Dec 1",ttl:"Todd Zolecki on the Phillies' additions of Torres, Varsho and Laureano",src:"MLB.com",plat:"MLB.com",len:"4:54",u:"https://www.mlb.com/phillies/video/todd-zolecki-talks-phillies-offseason-moves-changes"}
+];
+// A clip plays in the app when it has yt (a YouTube video id) or x (an x.com/<account>/status/<id> address).
+const hashId=s=>{let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;return "v"+h.toString(36)};
+VIDS.forEach(v=>{v.k=hashId(v.u)});
+const plays=v=>!!(v.yt&&/^[\w-]{11}$/.test(v.yt))||!!(v.x&&/^https:\/\/(x|twitter)\.com\/\w+\/status\/\d+$/.test(v.x));
+const NOCLIP={psb:"Penn State hoops: no clip of the UAlbany win yet. The game streamed on B1G+.",suarez:"Ranger Suárez: offseason, nothing new."};
+const NEXT=[
+ ["Fri 12/4","7:00 PM","76ers @ Hawks","NBA Cup QF",["six","maxey","lebron"]],
+ ["Sun 12/6","4:05 PM","Eagles @ Cardinals","Barkley",["barkley"]],
+ ["Sun 12/6","8:20 PM","Texans @ Steelers","SNF",["pit"]],
+ ["Tue 12/8","8:00 PM","Nebraska @ Penn State","Big Ten",["psb"]],
+ ["Sat 12/12","7:30 PM","Magic @ 76ers","",["six","maxey","lebron"]],
+ ["Mon 12/14","8:15 PM","Steelers @ Jaguars","MNF",["pit"]],
+ ["Fri 12/25","5:00 PM","76ers @ Lakers","LeBron back in LA",["six","lebron","maxey"]]
+];
+// type: score | stat | news | video
+const FEED=[
+ {t:"news",w:["six","lebron"],d:"Dec 3",ttl:"LeBron is off the injury report and set to return tonight at Atlanta",src:"CBS Sports / RotoWire",u:"https://www.cbssports.com/fantasy/basketball/news/76ers-lebron-james-omitted-from-injury-report/"},
+ {t:"news",w:["pit"],d:"Dec 4",ttl:"Mason Rudolph gets a full week of first-team reps before Sunday night vs Houston",src:"Steelers.com",u:"https://www.steelers.com/news/week-13-blog-confidence-is-key"},
+ {t:"news",w:["barkley"],d:"Dec 3",ttl:"Barkley back on the practice field Thursday and trending toward playing at Arizona",src:"Inquirer report via CBS Sports",u:"https://www.cbssports.com/fantasy/football/news/eagles-saquon-barkley-practicing-again-thursday/"},
+ {t:"score",w:["six","maxey"],d:"Dec 2",ttl:"76ers 119, Nuggets 103",sub:"Maxey: 26 pts, 11 reb, 7 ast. VJ Edgecombe: 26 pts. Embiid, Brown and LeBron sat.",src:"Injury news · Liberty Ballers",u:"https://www.libertyballers.com/76ers-injury-report/103208/lebron-james-doubtful-joel-embiid-out-for-sixers-nuggets-nikola-jokic"},
+ {t:"stat",w:["cochran"],d:"Dec 2",p:"cochran"},
+ {t:"news",w:["phl"],d:"Dec 1",ttl:"MLB's lockout puts the Phillies' winter on hold",src:"NBC Sports Philadelphia · Jim Salisbury",u:"https://www.nbcsportsphiladelphia.com/mlb/philadelphia-phillies/baseballs-hot-stove-goes-cold-as-mlb-announces-midnight-lockout-of-players/770958/"},
+ {t:"stat",w:["lebron","six"],d:"Dec 1",p:"lebron"},
+ {t:"news",w:["psf"],d:"Nov 30",ttl:"Bowl projections point to Iowa State, Campbell's old team, in the Cactus Bowl",src:"Penn State On SI via Yahoo",u:"https://sports.yahoo.com/college-football/articles/penn-state-projected-bowl-game-020021799.html"},
+ {t:"score",w:["psf"],d:"Nov 28",ttl:"Penn State 27, Maryland 26",sub:"Biggest Penn State comeback in a decade clinches a 7-5 finish.",src:"On3 · Campbell postgame",u:"https://www.on3.com/teams/penn-state-nittany-lions/news/everything-matt-campbell-said-after-penn-states-27-26-win-against-maryland/"},
+ {t:"stat",w:["mingo"],d:"Nov 27",p:"mingo"},
+ {t:"score",w:["pit"],d:"Nov 27",ttl:"Steelers 27, Broncos 5",sub:"Two defensive TDs (T.J. Watt fumble return, Jalen Ramsey pick-six). Rudolph: 9 of 15, 142 yds, TD to DK Metcalf.",src:"Steelers.com",u:"https://www.steelers.com/news/week-13-blog-confidence-is-key"},
+ {t:"stat",w:["barkley"],d:"Nov 26",p:"barkley"},
+ {t:"stat",w:["pickens"],d:"Nov 26",p:"pickens"},
+ {t:"news",w:["pit"],d:"Nov 25",ttl:"Steelers release Aaron Rodgers hours after he criticized Mike McCarthy on The Pat McAfee Show",src:"WTAE Pittsburgh",u:"https://www.wtae.com/article/aaron-rodgers-steelers-released/74531009"},
+ {t:"news",w:["mingo"],d:"Nov 24",ttl:"Mingo scores 19 as Baylor holds off No. 15 Alabama in Las Vegas",src:"Associated Press",u:"https://abcnews.com/Sports/wireStory/baylor-holds-off-15-alabama-68-63-las-138432821"},
+ {t:"news",w:["clary"],d:"Nov 13",ttl:"Clary plays his first full game of the season at Texas A&M after a groin injury",src:"Oklahoma State On SI",u:"https://www.si.com/college/oklahomastate/basketball/kanye-clary-performance-takeaways-oklahoma-state-cowboys-falls-texas-a-m"},
+ {t:"score",w:["psb"],d:"Dec 1",ttl:"Penn State 97, UAlbany 64",sub:"Seventh win, after a 68-63 win over Mississippi State in the Bahamas.",src:"GoPSUsports.com",u:"https://gopsusports.com/news/2026/12/01/mens-basketball-vs-ualbany-12126"},
+ {t:"news",w:["psb"],d:"Oct 28",ttl:"Rhoades sizes up an almost entirely new Penn State roster",src:"StateCollege.com",u:"https://www.statecollege.com/articles/penn-state-basketball/mike-rhoades-evaluates-the-2026-27-penn-state-mens-basketball-team/"},
+ {t:"news",w:["suarez"],d:"Season",ttl:"Suárez finishes his first Boston season with a 3.22 ERA over 148.1 innings",src:"CBS Sports",u:"https://www.cbssports.com/mlb/players/2898212/ranger-surezs"}
+];
+const VIDEO_SRC_UNUSED=[
+ ["NFL and NBA","Official league and team sites, plus ESPN's video. They post fast and you're allowed to embed them."],
+ ["College","School athletics sites (gopsusports.com, baylorbears.com and so on) post recaps with video for every game."],
+ ["Twitter / X","Fastest clips, but the API is paid and restrictive. In the app, show team accounts as links."]
+];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ALL=[...Object.keys(T),...P.map(p=>p.id)];
+let follow=new Set(ALL);
+try{const s=JSON.parse(localStorage.getItem("hub-follow")||"null");if(Array.isArray(s))follow=new Set(s.filter(x=>ALL.includes(x)))}catch(e){}
+const save=()=>{try{localStorage.setItem("hub-follow",JSON.stringify([...follow]))}catch(e){}};
+let view="feed",filter="all";
+const app=document.getElementById("app");
+const on=ids=>ids.some(i=>follow.has(i));
+const pById=id=>P.find(p=>p.id===id);
+const badge=id=>{const t=T[id];return t?`<span class="badge" style="background:${t.c}">${esc(t.ab)}</span>`:""};
+const ext=(u,label)=>u.startsWith("https://")?`<a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`:esc(label);
+const statGrid=(k,vals)=>{const keys=K[k];return `<div class="statrow" style="grid-template-columns:repeat(${keys.length===6?3:4},minmax(0,1fr))">${keys.map((key,i)=>`<div class="st"><span class="num">${esc(vals[i])}</span><small>${esc(key)}</small></div>`).join("")}</div>`};
+
+function hero(){
+ if(!on(["six","maxey","lebron"]))return "";
+ return `<section class="card hero" aria-label="Tonight">
+  <div class="kick"><span style="color:var(--acc)">TONIGHT</span> NBA Cup quarterfinal · State Farm Arena</div>
+  <div class="vs"><div><div class="tm">76ers</div><div class="meta">18-5 · 1st East</div></div><div class="at">@</div><div><div class="tm">Hawks</div><div class="meta">13-8</div></div></div>
+  <div class="time">7:00 PM ET</div>
+  <div class="meta" style="text-align:center">LeBron is off the injury report. Maxey had 26 and 11 on Wednesday.</div>
+ </section>`;
+}
+function feedCard(it){
+ if(it.t==="stat"){const p=pById(it.p);
+  return `<article class="card"><div class="kick"><span class="badge" style="background:${p.c}">${esc(p.pos)}</span>STAT LINE · ${esc(it.d)}</div>
+   <button class="prow" data-p="${p.id}" style="padding:8px 0 0"><span><span class="ttl" style="display:block">${esc(p.n)}</span><span class="meta">${esc(p.lastLbl)}</span></span></button>${statGrid(p.k,p.last)}</article>`}
+ const k={score:"FINAL",news:"NEWS",video:"HIGHLIGHT"}[it.t];
+ const b=it.w.map(badge).join("");
+ return `<article class="card"><div class="kick">${b}${it.t==="video"?'<span style="color:var(--acc)">▶</span>':""}${k} · ${esc(it.d)}</div>
+  <p class="ttl">${esc(it.ttl)}</p>${it.sub?`<p class="meta" style="margin:4px 0 0">${esc(it.sub)}</p>`:""}<div style="margin-top:8px">${ext(it.u,it.src)}</div></article>`;
+}
+function upNext(){
+ const rows=NEXT.filter(n=>on(n[4]));
+ return `<section class="card"><h2 style="margin:0 0 6px;font-size:18px">Up next</h2>${rows.length?rows.map(n=>`<div class="res"><span><b>${esc(n[2])}</b><br><span class="meta">${esc(n[3])}</span></span><span style="text-align:right;white-space:nowrap"><span class="meta">${esc(n[0])}</span><br>${esc(n[1])}</span></div>`).join(""):'<p class="meta">Nothing scheduled for who you follow.</p>'}</section>`;
+}
+function renderFeed(){
+ const types=[["all","All"],["score","Scores"],["stat","Stats"],["news","News"],["video","Highlights"]];
+ const dk=d=>{const m=/^(Oct|Nov|Dec) (\d+)$/.exec(d);return m?({Oct:10,Nov:11,Dec:12}[m[1]])*100+ +m[2]:0};
+ const items=FEED.filter(i=>on(i.w)&&(filter==="all"||i.t===filter)).sort((x,y)=>dk(y.d)-dk(x.d));
+ app.innerHTML=`<div class="grid"><div class="col">
+  <div class="chips" role="group" aria-label="Filter feed">${types.map(([v,l])=>`<button class="chip" data-f="${v}" aria-pressed="${filter===v}">${l}</button>`).join("")}</div>
+  ${filter==="all"||filter==="score"?hero():""}
+  ${filter==="video"?`<div class="vgrid">${VIDS.filter(v=>on(v.w)).map(vidCard).join("")}</div>`:""}${filter==="all"?`<section class="card"><div class="kick" style="margin-bottom:10px"><span style="color:var(--acc)">▶</span>LATEST HIGHLIGHTS</div><div class="vgrid">${VIDS.filter(v=>on(v.w)).slice(0,4).map(vidCard).join("")}</div></section>`:""}${items.length?items.map(feedCard).join(""):filter==="video"?"":'<div class="card empty">Nothing here. Follow more teams or players in the Following tab.</div>'}
+ </div><aside class="col">${upNext()}</aside></div>`;
+}
+function renderScores(){
+ const list=TEAMS.filter(t=>follow.has(t.id));
+ app.innerHTML=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${list.map(t=>{const m=T[t.id];return `<section class="card">
+  <div class="kick">${badge(t.id)}${esc(m.lg)}</div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px"><h2 style="margin:0;font-size:20px">${esc(m.full)}</h2><span class="num" style="font-size:24px;font-weight:700;white-space:nowrap">${esc(t.rec)}</span></div>
+  <p class="meta" style="margin:2px 0 10px">${esc(t.sub)}</p>
+  <div class="res"><span class="meta">Last</span><span style="text-align:right">${esc(t.last)}</span></div>
+  <div class="res"><span class="meta">Next</span><span style="text-align:right;color:var(--acc)">${esc(t.next)}</span></div>
+  ${t.form.length?`<div class="res" style="display:block"><span class="meta">${esc(t.formLbl||"Last 5")}</span>${t.form.map(f=>`<div style="display:flex;justify-content:space-between;font-size:14px;padding-top:4px"><span><span class="${f[0]}">${f[0]}</span> ${esc(f[1])}</span><span class="num">${esc(f[2])}</span></div>`).join("")}</div>`:""}
+ </section>`}).join("")||'<div class="card empty">You are not following any teams.</div>'}</div>`;
+}
+function renderPlayers(){
+ const list=P.filter(p=>follow.has(p.id));
+ app.innerHTML=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${list.map(p=>`<section class="card">
+  <button class="prow" data-p="${p.id}" style="padding:0"><span class="av" style="background:${p.c};width:48px;height:48px;font-size:16px">${esc(p.n.split(" ").map(s=>s[0]).join(""))}</span><span><span class="ttl" style="display:block;margin:0">${esc(p.n)}</span><span class="meta">${esc(p.pos)} · ${esc(p.team)}</span></span></button>
+  <p class="meta" style="margin:10px 0 0">${esc(p.seasonLbl)}</p>${statGrid(p.k,p.season)}${p.last?`<p class="meta" style="margin:10px 0 0">${esc(p.lastLbl)}</p>${statGrid(p.k,p.last)}`:""}</section>`).join("")||'<div class="card empty">You are not following any players.</div>'}</div>`;
+}
+function vidCard(v){
+ const p=plays(v);
+ const thumb=v.yt?`<span class="vthumb has" style="background-image:url(https://i.ytimg.com/vi/${encodeURIComponent(v.yt)}/hqdefault.jpg)"><span class="vplay has" aria-hidden="true">▶</span><span class="vplat">${esc(v.plat)}</span>${v.len?`<span class="vlen">${esc(v.len)}</span>`:""}</span>`
+  :`<span class="vthumb"><span class="vplay" aria-hidden="true">▶</span><span class="vplat">${esc(v.plat)}</span>${v.len?`<span class="vlen">${esc(v.len)}</span>`:""}</span>`;
+ const body=`<span class="vbody"><span class="kick">${v.w.filter(x=>T[x]).map(badge).join("")}${esc(v.d)} · ${esc(v.src)}</span><span class="ttl" style="display:block;font-size:15px">${esc(v.ttl)}</span><span class="link">${p?"Play here":"Watch on "+esc(v.plat)+" ↗"}</span></span>`;
+ return p?`<button class="vc" data-vid="${esc(v.k)}">${thumb}${body}</button>`
+  :`<a class="vc" href="${esc(v.u)}" target="_blank" rel="noopener">${thumb}${body}</a>`;
+}
+
+function renderVideo(){
+ const vids=VIDS.filter(v=>on(v.w));
+ const gaps=Object.entries(NOCLIP).filter(([id])=>follow.has(id)).map(([,t])=>t);
+ app.innerHTML=`<p class="meta" style="margin:0 0 14px">Clips marked "Play here" play right on this page. A few teams and leagues only show their videos on their own sites, so those open there.</p>
+ <div class="vgrid">${vids.map(vidCard).join("")||'<div class="card empty">No clips for who you follow.</div>'}</div>
+ ${gaps.length?`<section class="card" style="margin-top:14px"><div class="kick">NO CLIP FOUND YET</div>${gaps.map(g=>`<p class="meta" style="margin:6px 0 0">${esc(g)}</p>`).join("")}</section>`:""}`;
+}
+function renderFollowing(){
+ const row=(id,name,sub)=>`<div class="prow"><span style="flex:1"><b>${esc(name)}</b><br><span class="meta">${esc(sub)}</span></span><button class="sw" role="switch" aria-checked="${follow.has(id)}" aria-label="Follow ${esc(name)}" data-tog="${id}"></button></div>`;
+ app.innerHTML=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
+  <section class="card"><h2 style="margin:0 0 4px;font-size:18px">Teams</h2>${Object.entries(T).map(([id,t])=>row(id,t.full,t.lg)).join("")}</section>
+  <section class="card"><h2 style="margin:0 0 4px;font-size:18px">Players</h2>${P.map(p=>row(p.id,p.n,p.pos+" · "+p.team)).join("")}</section>
+  <section class="card"><h2 style="margin:0 0 4px;font-size:18px">Add someone new</h2><p class="meta" style="margin:0">In this version, ask Claude to add a team or player and it will pull their data in. In the full app, this becomes a search across ESPN's team and player lists.</p></section>
+ </div>`;
+}
+function render(){({feed:renderFeed,scores:renderScores,players:renderPlayers,video:renderVideo,following:renderFollowing})[view]();
+ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===view));
+ const n=document.querySelector(".top .stamp");if(n)n.textContent=`Following ${Object.keys(T).filter(i=>follow.has(i)).length} teams and ${P.filter(p=>follow.has(p.id)).length} players`;}
+
+const sheet=document.getElementById("sheet"),panel=document.getElementById("panel");
+let lastFocus=null;
+function openP(id){const p=pById(id);if(!p)return;lastFocus=document.activeElement;
+ panel.innerHTML=`<div class="ph"><span class="av" style="background:${p.c}">${esc(p.n.split(" ").map(s=>s[0]).join(""))}</span><div><h2 id="pname" style="margin:0;font-size:24px;line-height:1.1">${esc(p.n)}</h2><span class="meta">${esc(p.pos)} · ${esc(p.team)}</span></div><button class="x" aria-label="Close" data-close>✕</button></div>
+  <div class="card" style="margin-top:16px;background:var(--s1)"><div class="kick">STATUS</div><p style="margin:4px 0 0">${esc(p.status)}</p></div>
+  <div class="card" style="margin-top:12px"><div class="kick">${esc(p.seasonLbl.toUpperCase())}</div>${statGrid(p.k,p.season)}</div>
+  ${p.last?`<div class="card" style="margin-top:12px"><div class="kick">${esc(p.lastLbl.toUpperCase())}</div>${statGrid(p.k,p.last)}</div>`:""}
+  <div class="card" style="margin-top:12px"><p style="margin:0">${esc(p.note)}</p>${p.next?`<p class="meta" style="margin:8px 0 0">Next: <span style="color:var(--acc)">${esc(p.next)}</span></p>`:""}</div>
+  ${VIDS.filter(v=>v.w.includes(p.id)).length?`<div class="card" style="margin-top:12px"><div class="kick">HIGHLIGHTS</div><div class="vgrid" style="margin-top:8px">${VIDS.filter(v=>v.w.includes(p.id)).map(vidCard).join("")}</div></div>`:""}
+  <div class="card" style="margin-top:12px"><div class="kick">NEWS &amp; STATS</div>${p.links.map(l=>`<div class="res">${ext(l[1],l[0])}</div>`).join("")}</div>`;
+ sheet.classList.add("on");panel.querySelector("[data-close]").focus();}
+function closeP(){sheet.classList.remove("on");panel.innerHTML="";openVid=null;if(lastFocus)lastFocus.focus();}
+let openVid=null;
+function openV(k){const v=VIDS.find(x=>x.k===k);if(!v)return;
+ if(!sheet.classList.contains("on"))lastFocus=document.activeElement;
+ openVid=k;drawV();sheet.classList.add("on");}
+function drawV(){const v=VIDS.find(x=>x.k===openVid);if(!v)return;
+ const media=v.yt?`<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.yt)}?autoplay=1&rel=0&playsinline=1" title="${esc(v.ttl)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+  :v.x?`<div class="xpost"><blockquote class="twitter-tweet" data-theme="dark" data-dnt="true"><a href="${esc(v.x)}">${esc(v.ttl)}</a></blockquote></div>`:"";
+ panel.innerHTML=`<div class="ph"><div><div class="kick">${v.w.filter(x=>T[x]).map(badge).join("")}${esc(v.d)} · ${esc(v.src)}</div><h2 id="pname" style="margin:6px 0 0;font-size:20px;line-height:1.2">${esc(v.ttl)}</h2></div><button class="x" aria-label="Close" data-close>✕</button></div>
+  <div class="player${v.x&&!v.yt?" tall":""}">${media}</div>
+  <div class="acts"><a class="btn" href="${esc(v.u)}" target="_blank" rel="noopener">Open on ${esc(v.plat)} ↗</a></div>`;
+ if(v.x&&!v.yt)loadX();
+ panel.querySelector("[data-close]").focus();}
+let xLoading=null;
+function loadX(){if(window.twttr?.widgets){window.twttr.widgets.load(panel);return}
+ if(xLoading)return;xLoading=document.createElement("script");xLoading.src="https://platform.twitter.com/widgets.js";xLoading.async=true;xLoading.charset="utf-8";document.head.appendChild(xLoading);}
+
+
+document.addEventListener("click",e=>{
+ const t=e.target.closest("[data-v],[data-f],[data-p],[data-tog],[data-close],[data-vid]");
+ if(!t){if(e.target===sheet)closeP();return;}
+ if(t.dataset.v){view=t.dataset.v;render();}
+ else if(t.dataset.f){filter=t.dataset.f;render();}
+ else if(t.dataset.p){openP(t.dataset.p);}
+ else if(t.dataset.vid){openV(t.dataset.vid);}
+ else if(t.dataset.tog){const id=t.dataset.tog;follow.has(id)?follow.delete(id):follow.add(id);save();render();}
+ else if("close" in t.dataset){closeP();}
+});
+sheet.addEventListener("keydown",e=>{if(e.key==="Escape")closeP();});
+render();
+}
+</script>
+</body>
+</html>
