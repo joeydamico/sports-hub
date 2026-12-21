@@ -459,7 +459,7 @@ async function loadTeam(key){
  for(const g of d.games.filter(g=>!g.done&&g.date-now<15*6e4&&now-g.date<6*36e5)){
   try{const s=await getJSON(`${API}${path}/summary?event=${g.id}`);const h=s.header||{};
    const f=parseEv({id:g.id,date:g.date.toISOString(),competitions:h.competitions,links:h.links},id);
-   if(f)Object.assign(g,f,{bc:g.bc||f.bc,link:g.link||f.link})}catch(e){}
+   if(f)Object.assign(g,f,{bc:g.bc||f.bc,link:g.link||f.link,note:g.note||f.note,opp:g.opp||f.opp,meName:g.meName||f.meName})}catch(e){}
  }
  return d;
 }
@@ -527,10 +527,11 @@ async function refresh(){
   anyLive=games.some(g=>g.state==="in");
   const up=games.filter(g=>!g.done&&g.date-now<10*DAY&&(g.state==="in"||g.date>now-6*36e5));
   NEXT.length=0;up.slice(0,10).forEach(g=>NEXT.push([`${wDay(g.date)} ${fD(g.date,{month:"numeric",day:"numeric"})}`,g.state==="in"?"LIVE":tm(g.date),matchup(g),[...g.who,g.state==="in"?`${g.me}-${g.them}, ${g.detail}`:g.bc].filter(Boolean).join(" · "),g.ids]));
-  HERO=[...games.filter(g=>g.state==="in"),
-   ...games.filter(g=>!g.done&&g.state!=="in"&&dayKey(g.date)===dayKey(new Date(now))),
-   ...games.filter(g=>g.done&&now-g.date<14*36e5).reverse(),
-   ...games.filter(g=>!g.done&&g.state!=="in"&&g.date>now&&g.date-now<3*DAY)];
+  // The big card: your teams' games first (live, then today, then just finished, then soon), then players' teams.
+  const mainG=games.filter(g=>g.ids.some(x=>T[x])),plG=games.filter(g=>!g.ids.some(x=>T[x]));
+  const pickH=gs=>[...gs.filter(g=>g.state==="in"),...gs.filter(g=>!g.done&&g.state!=="in"&&dayKey(g.date)===dayKey(new Date(now))),
+   ...gs.filter(g=>g.done&&now-g.date<14*36e5).reverse()];
+  HERO=[...pickH(mainG),...mainG.filter(g=>!g.done&&g.state!=="in"&&g.date>now&&g.date-now<3*DAY),...pickH(plG)];
   // Players
   const PD={};players.forEach(r=>{if(r.status==="fulfilled"&&r.value)PD[r.value.pid]=r.value});
   for(const p of P){const d=PD[p.id];const tk=PL[p.id]?.[2];
@@ -549,7 +550,7 @@ async function refresh(){
   news.forEach(r=>{if(r.status!=="fulfilled")return;for(const n of r.value){const ex=seen.get(n.u);if(ex)ex.w=[...new Set([...ex.w,...n.w])];else seen.set(n.u,n)}});
   const byKey={};[...seen.values()].sort((a,b)=>b.ts-a.ts).forEach(n=>{const k=n.w.join();byKey[k]=(byKey[k]||0)+1;if(byKey[k]<=4)items.push(n)});
   for(const p of P)if(p.lastTs&&now-p.lastTs<10*DAY)items.push({t:"stat",w:[p.id],ts:p.lastTs,d:sDay(new Date(p.lastTs)),p:p.id});
-  if(items.length>=3){FEED.length=0;items.forEach(i=>FEED.push(i))}
+  if(items.length>=3){FEED.length=0;items.sort((a,b)=>b.ts-a.ts).slice(0,40).forEach(i=>FEED.push(i))}
   // New highlight clips from the official channels
   if(clips&&Array.isArray(clips.clips))for(const c of clips.clips.slice().reverse()){
    if(!c||!/^[\w-]{11}$/.test(c.yt||"")||VIDS.some(v=>v.yt===c.yt))continue;
@@ -578,7 +579,7 @@ function heroLive(g){
  const mid=live||fin?`<div class="time" style="${fin?"color:var(--ink)":""}">${esc(away[1])}-${esc(home[1])}</div>`:`<div class="time">${esc(tm(g.date))} ET</div>`;
  const meta=[g.bc,g.note].filter(Boolean).join(" · ");
  return `<section class="card hero" aria-label="${live?"Live game":fin?"Final score":"Next game"}">
-  <div class="kick">${g.ids.filter(x=>T[x]).map(badge).join("")}${kick}${meta?" · "+esc(meta):""}</div>
+  <div class="kick">${g.ids.filter(x=>T[x]).map(badge).join("")}${g.who.length&&!g.ids.some(x=>T[x])?esc(g.who.join(", ").toUpperCase())+" · ":""}${kick}${meta?" · "+esc(meta):""}</div>
   <div class="vs"><div><div class="tm">${esc(away[0])}</div></div><div class="at">@</div><div><div class="tm">${esc(home[0])}</div></div></div>
   ${mid}
   ${g.link?`<div style="text-align:center">${ext(g.link,"Gamecast on ESPN")}</div>`:""}
